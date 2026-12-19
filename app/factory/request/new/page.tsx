@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppShell } from '@/components/layout/AppShell';
 import { CreateRequestForm } from '@/components/requests/CreateRequestForm';
+import { LiveStageTracker } from '@/components/ui/LiveStageTracker';
+import { computeLifecycleStage } from '@/lib/workflow/stageTracker';
 
 export default function NewFactoryRequestPage() {
   const router = useRouter();
@@ -51,14 +53,21 @@ export default function NewFactoryRequestPage() {
                   Raise a spare-part request
                 </h1>
                 <p className="font-body text-body-sm text-slate-ink">
-                  Pick a part from the Hingna MIDC catalog or attach a photo and describe the specs.
+                  Pick a part or attach a photo — nearby verified suppliers are alerted instantly.
                 </p>
               </div>
+
+              <LiveStageTracker
+                compact
+                snapshot={computeLifecycleStage({})}
+              />
 
               <CreateRequestForm
                 userId={profile.id}
                 factoryId={factory.id}
-                onCreated={() => router.replace('/factory')}
+                onCreated={(requestId) =>
+                  router.replace(`/factory/requests/detail?id=${encodeURIComponent(requestId)}`)
+                }
               />
             </div>
           );

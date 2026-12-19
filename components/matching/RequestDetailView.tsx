@@ -1,12 +1,14 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { DemoSwitchButton } from '@/components/auth/DemoRoleSwitcher';
 import { NearbyRadarMap } from '@/components/maps/NearbyRadarMap';
 import { NearbyMatchCard } from '@/components/matching/NearbyMatchCard';
 import { QuoteComparisonSection } from '@/components/quotes/QuoteComparisonSection';
 import { REQUEST_STATUS_META, URGENCY_META } from '@/components/requests/requestMeta';
+import { LiveStageTracker } from '@/components/ui/LiveStageTracker';
 import {
   findNearbyInventoryMatches,
   getFactoryRequestDetail,
@@ -14,6 +16,7 @@ import {
 import { getOrderIdForRequest } from '@/lib/api/orders';
 import { listRequestQuotes } from '@/lib/api/quotes';
 import type { RequestRecord } from '@/lib/api/requests';
+import { findDemoSupplierByName } from '@/lib/auth/demoAccounts';
 import { HINGNA_ZONE_MAP } from '@/lib/constants';
 import {
   formatElapsedMinutes,
@@ -22,6 +25,7 @@ import {
 } from '@/lib/matching/rankMatches';
 import { getCategoryPartImage } from '@/lib/parts/partImages';
 import type { ConfirmedQuoteRecord } from '@/lib/quotes/rankQuotes';
+import { computeLifecycleStage } from '@/lib/workflow/stageTracker';
 
 interface RequestDetailViewProps {
   requestId: string | null;
@@ -121,6 +125,13 @@ export function RequestDetailView({ requestId }: RequestDetailViewProps) {
     lng: HINGNA_ZONE_MAP.hingna_phase_1.lng,
     name: 'Hingna MIDC Factory',
   };
+  const targetDemoSupplier = findDemoSupplierByName(matches[0]?.business_name);
+  const stageSnapshot = computeLifecycleStage({
+    requestStatus: request.status,
+    confirmedQuoteCount,
+    orderStatus: existingOrderId ? 'reserved' : null,
+  });
+  const supplierConfirmHref = `/supplier?focusRequest=${encodeURIComponent(request.id)}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -188,6 +199,34 @@ export function RequestDetailView({ requestId }: RequestDetailViewProps) {
           </span>
         </div>
       </div>
+
+      {/* Live 6-Stage Flow Tracker + Contextual Demo Switch */}
+      <LiveStageTracker
+        snapshot={stageSnapshot}
+        actionSlot={
+          existingOrderId ? (
+            <Link
+              href={`/orders/detail?id=${encodeURIComponent(existingOrderId)}`}
+              className="btn-press h-9 px-4 rounded-full bg-primary text-on-primary font-label text-label-micro inline-flex items-center gap-1.5"
+            >
+              <span>Open Gate Pass</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          ) : request.status !== 'cancelled' ? (
+            <DemoSwitchButton
+              targetAccountId={targetDemoSupplier.id}
+              redirectTo={supplierConfirmHref}
+              rememberCurrentAsFactory
+              label={
+                confirmedQuoteCount > 0
+                  ? `Add Another Quote (${targetDemoSupplier.shortLabel})`
+                  : `Switch to ${targetDemoSupplier.shortLabel} & Confirm Stock`
+              }
+              tone={confirmedQuoteCount > 0 ? 'outline' : 'coral'}
+            />
+          ) : null
+        }
+      />
 
       {/* 15-Minute Critical Escalation Banner */}
       {escalationDue && (
@@ -257,6 +296,8 @@ export function RequestDetailView({ requestId }: RequestDetailViewProps) {
         request={request}
         quotes={quotes}
         existingOrderId={existingOrderId}
+        suggestedSupplierId={targetDemoSupplier.id}
+        suggestedSupplierLabel={targetDemoSupplier.shortLabel}
       />
 
       <NearbyRadarMap

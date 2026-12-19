@@ -96,7 +96,13 @@ export function RequestCard({ request, busy, onCancel }: RequestCardProps) {
             href={`/factory/requests/detail?id=${encodeURIComponent(request.id)}`}
             className="btn-press flex-1 h-9 px-3.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-[12px] inline-flex items-center justify-center gap-1.5"
           >
-            <span>Nearby Matches</span>
+            <span>
+              {request.status === 'quotes_received'
+                ? 'Compare Quotes'
+                : request.status === 'reserved' || request.status === 'in_delivery'
+                  ? 'Track Order'
+                  : 'Matches & Quotes'}
+            </span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
           </Link>
 

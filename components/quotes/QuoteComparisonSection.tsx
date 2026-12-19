@@ -4,9 +4,11 @@ import { ArrowRight, CheckCircle2, Clock, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { DemoSwitchButton } from '@/components/auth/DemoRoleSwitcher';
 import { SlidingPillTabs } from '@/components/ui/MotionPrimitives';
 import { PAYMENT_MODE_LABELS, reserveOrder } from '@/lib/api/orders';
 import type { RequestRecord } from '@/lib/api/requests';
+import type { DemoAccountId } from '@/lib/auth/demoAccounts';
 import { PAYMENT_MODES, type PaymentMode } from '@/lib/constants';
 import { CONDITION_LABELS, formatRelativeVerifiedTime } from '@/lib/inventory/freshness';
 import {
@@ -20,12 +22,16 @@ interface QuoteComparisonSectionProps {
   request: RequestRecord;
   quotes: ConfirmedQuoteRecord[];
   existingOrderId: string | null;
+  suggestedSupplierId?: DemoAccountId;
+  suggestedSupplierLabel?: string;
 }
 
 export function QuoteComparisonSection({
   request,
   quotes,
   existingOrderId,
+  suggestedSupplierId = 'dealer',
+  suggestedSupplierLabel = 'Dealer',
 }: QuoteComparisonSectionProps) {
   const router = useRouter();
   const [sortMode, setSortMode] = useState<QuoteSortOption>('rule6');
@@ -135,11 +141,20 @@ export function QuoteComparisonSection({
       )}
 
       {rankedQuotes.length === 0 ? (
-        <div className="rounded-bento bg-surface-white border border-outline-subtle p-6 text-body-sm text-slate-ink flex items-center gap-2.5">
-          <Clock className="w-4 h-4 text-coral-vermilion shrink-0" aria-hidden="true" />
-          <span>
-            Waiting for nearby verified suppliers to confirm shelf stock and submit their quote.
-          </span>
+        <div className="rounded-bento bg-surface-white border border-outline-subtle p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-body-sm text-slate-ink">
+            <Clock className="w-4 h-4 text-coral-vermilion shrink-0" aria-hidden="true" />
+            <span>No supplier has confirmed stock yet.</span>
+          </div>
+          {!existingOrderId && request.status !== 'cancelled' && (
+            <DemoSwitchButton
+              targetAccountId={suggestedSupplierId}
+              redirectTo={`/supplier?focusRequest=${encodeURIComponent(request.id)}`}
+              rememberCurrentAsFactory
+              label={`Confirm as ${suggestedSupplierLabel} Now`}
+              tone="coral"
+            />
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -163,7 +178,7 @@ export function QuoteComparisonSection({
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-[10px] tabular-nums">
-                        #{idx + 1}
+                        {idx === 0 ? '#1 Best Match' : `#${idx + 1}`}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full border font-label text-[11px] ${

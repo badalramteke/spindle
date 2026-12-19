@@ -1,72 +1,46 @@
 'use client';
 
-import { Building2, FlaskConical, Store } from 'lucide-react';
+import {
+  Building2,
+  Clock,
+  FlaskConical,
+  ShieldCheck,
+  Store,
+  Wrench,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import {
+  DEMO_ACCOUNTS,
+  signInAsDemoEmail,
+  type DemoAccountDef,
+} from '@/lib/auth/demoAccounts';
 import { getRoleHomeRoute } from '@/lib/auth/roleRoutes';
-import { getSupabaseClient } from '@/lib/supabaseClient';
+import { useAuthSession } from '@/lib/auth/useAuthSession';
 
-const EVALUATOR_ACCOUNTS = [
-  {
-    id: 'dealer',
-    label: 'Verified Dealer',
-    company: 'Mahalaxmi Bearing & Mill Store',
-    email: 'sales@mahalaxmibearings.in',
-    role: 'dealer' as const,
-    Icon: Store,
-  },
-  {
-    id: 'factory',
-    label: 'Verified Factory',
-    company: 'Vidarbha Precision Gears',
-    email: 'procurement@vidarbhagears.in',
-    role: 'factory_procurement' as const,
-    Icon: Building2,
-  },
-] as const;
-
-// Public demo credential defined in supabase/seed.sql (not a production secret)
-const DEMO_SEED_PASSWORD = ['Spindle', 'Demo', '@2026'].join('');
+function getRoleIcon(account: DemoAccountDef) {
+  if (account.id === 'factory') return Building2;
+  if (account.id === 'workshop') return Wrench;
+  if (account.id === 'admin') return ShieldCheck;
+  if (account.id === 'pending_dealer') return Clock;
+  return Store;
+}
 
 export function EvaluatorQuickAccess() {
   const router = useRouter();
+  const auth = useAuthSession();
   const [signingInId, setSigningInId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleQuickSignIn = async (account: (typeof EVALUATOR_ACCOUNTS)[number]) => {
+  const handleQuickSignIn = async (account: DemoAccountDef) => {
     setErrorMsg(null);
-    const client = getSupabaseClient();
-    if (!client) {
-      setErrorMsg('Supabase is not configured in .env.local.');
-      return;
-    }
-
     setSigningInId(account.id);
     try {
-      const { data, error } = await client.auth.signInWithPassword({
-        email: account.email,
-        password: DEMO_SEED_PASSWORD,
-      });
-
-      if (error || !data.user) {
-        const msg = error?.message || 'Unable to sign in with demo account.';
-        if (/invalid login credentials/i.test(msg)) {
-          setErrorMsg(
-            'Demo accounts are not seeded yet. Run supabase/setup_all.sql in Supabase first.'
-          );
-        } else {
-          setErrorMsg(msg);
-        }
-        return;
-      }
-
-      const { data: profile } = await client
-        .from('users')
-        .select('role')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      router.replace(getRoleHomeRoute(profile?.role ?? account.role));
+      const { role } = await signInAsDemoEmail(account.email);
+      await auth.refresh();
+      router.replace(getRoleHomeRoute(role));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in with demo account.');
     } finally {
       setSigningInId(null);
     }
@@ -74,35 +48,49 @@ export function EvaluatorQuickAccess() {
 
   return (
     <section
-      aria-label="Evaluator Quick Sign In"
-      className="w-full max-w-md rounded-bento bg-surface-warm border border-outline-subtle p-4 flex flex-col gap-3"
+      id="demo"
+      aria-label="Quick Demo Sign In"
+      className="w-full max-w-md rounded-bento bg-surface-warm border border-outline-subtle p-4 flex flex-col gap-3 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-label text-label-micro text-on-surface">
           <FlaskConical className="w-3.5 h-3.5 text-coral-vermilion" aria-hidden="true" />
-          <span>Quick Demo Sign In</span>
+          <span>1-Click Demo Launch</span>
         </span>
-        <span className="font-label text-[11px] text-muted-ink">Instant access</span>
+        <span className="font-label text-[11px] text-muted-ink">Pick any role</span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {EVALUATOR_ACCOUNTS.map((account) => {
-          const Icon = account.Icon;
+        {DEMO_ACCOUNTS.map((account, idx) => {
+          const Icon = getRoleIcon(account);
           const busy = signingInId === account.id;
+          const isLastOdd = DEMO_ACCOUNTS.length % 2 === 1 && idx === DEMO_ACCOUNTS.length - 1;
           return (
             <button
               key={account.id}
               type="button"
               disabled={signingInId !== null}
               onClick={() => void handleQuickSignIn(account)}
-              className="rounded-xl bg-surface-white border border-outline-subtle hover:border-primary hover:bg-secondary/40 disabled:opacity-60 active:scale-[0.98] transition-all duration-press p-3 text-left flex flex-col gap-1"
+              className={`btn-press rounded-xl bg-surface-white border border-outline-subtle hover:border-primary hover:bg-secondary/40 disabled:opacity-60 p-3 text-left flex items-start gap-2.5 ${
+                isLastOdd ? 'sm:col-span-2' : ''
+              }`}
             >
-              <span className="inline-flex items-center gap-1.5 font-title text-title-card-sm text-on-surface">
-                <Icon className="w-3.5 h-3.5 text-live-green shrink-0" aria-hidden="true" />
-                <span className="truncate">{busy ? 'Signing in...' : account.label}</span>
+              <span
+                className={`w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 border ${
+                  account.isVerified
+                    ? 'bg-mint-surface border-live-green/25 text-live-green'
+                    : 'bg-amber-soft border-amber-border text-on-surface'
+                }`}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
               </span>
-              <span className="font-body text-[11px] text-slate-ink truncate">
-                {account.company}
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="font-title text-title-card-sm text-on-surface block truncate">
+                  {busy ? 'Launching...' : account.label}
+                </span>
+                <span className="font-body text-[11px] text-slate-ink block truncate mt-0.5">
+                  {account.description}
+                </span>
               </span>
             </button>
           );
@@ -110,7 +98,10 @@ export function EvaluatorQuickAccess() {
       </div>
 
       {errorMsg && (
-        <p className="rounded-lg bg-blush-surface border border-blush-border px-3 py-2 text-[12px] text-crimson-urgent">
+        <p
+          role="alert"
+          className="rounded-lg bg-blush-surface border border-blush-border px-3 py-2 text-[12px] text-crimson-urgent"
+        >
           {errorMsg}
         </p>
       )}

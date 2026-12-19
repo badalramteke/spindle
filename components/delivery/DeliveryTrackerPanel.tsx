@@ -114,6 +114,12 @@ export function DeliveryTrackerPanel({
 
   const handleStatusUpdate = async (event: FormEvent) => {
     event.preventDefault();
+    await pushDeliveryStatus(targetStatus);
+  };
+
+  const pushDeliveryStatus = async (
+    nextStage: 'driver_assigned' | 'picked_up' | 'in_transit' | 'delivered'
+  ) => {
     setError(null);
     setSaving(true);
     try {
@@ -123,7 +129,7 @@ export function DeliveryTrackerPanel({
       }
 
       const updated = await updateDeliveryStatus(delivery.id, {
-        status: targetStatus,
+        status: nextStage,
         driver_name: driverName.trim() || undefined,
         driver_phone: driverPhone.trim() || undefined,
         vehicle_number: vehicleNumber.trim() || undefined,
@@ -263,13 +269,25 @@ export function DeliveryTrackerPanel({
           onSubmit={handleStatusUpdate}
           className="rounded-2xl bg-sand-surface border border-amber-border p-4 flex flex-col gap-3 print:hidden"
         >
-          <div>
-            <p className="font-title text-title-card-sm text-on-surface">
-              Update Pilot Dispatch Status
-            </p>
-            <p className="font-body text-[12px] text-slate-ink">
-              Advance delivery progress, add driver/vehicle details, and attach gate handover proof.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-title text-title-card-sm text-on-surface">
+                Update Delivery Status
+              </p>
+              <p className="font-body text-[12px] text-slate-ink">
+                Tap once to advance, or add optional driver details below.
+              </p>
+            </div>
+            {nextStatus && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void pushDeliveryStatus(nextStatus)}
+                className="btn-press h-10 px-5 rounded-full bg-coral-vermilion text-primary hover:opacity-95 disabled:opacity-60 font-label text-label-pill shrink-0"
+              >
+                {saving ? 'Updating...' : `Mark: ${DELIVERY_STATUS_LABELS[nextStatus]}`}
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

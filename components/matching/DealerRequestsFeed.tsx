@@ -1,13 +1,19 @@
 'use client';
 
 import { BellRing, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DemoSwitchButton } from '@/components/auth/DemoRoleSwitcher';
 import { ConfirmQuoteModal } from '@/components/quotes/ConfirmQuoteModal';
 import { URGENCY_META } from '@/components/requests/requestMeta';
 import {
   listDealerIncomingRequests,
   type DealerIncomingRequestRecord,
 } from '@/lib/api/matching';
+import {
+  getRememberedDemoFactoryEmail,
+  resolveDemoFactoryEmail,
+} from '@/lib/auth/demoAccounts';
 import { HINGNA_ZONE_MAP } from '@/lib/constants';
 import { formatElapsedMinutes } from '@/lib/matching/rankMatches';
 import { getCategoryPartImage } from '@/lib/parts/partImages';
@@ -46,8 +52,17 @@ const CONFIRM_LABEL_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export function DealerRequestsFeed({ userId, dealerId, isVerified }: DealerRequestsFeedProps) {
+  const searchParams = useSearchParams();
+  const focusRequestId = searchParams.get('focusRequest');
+  const autoOpenedRef = useRef<string | null>(null);
+
   const [requests, setRequests] = useState<DealerIncomingRequestRecord[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<DealerIncomingRequestRecord | null>(null);
+  const [lastQuotedInfo, setLastQuotedInfo] = useState<{
+    requestId: string;
+    factoryName: string | null;
+    partLabel: string;
+  } | null>(null);
   const [loading, setLoading] = useState(isVerified);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,12 +76,24 @@ export function DealerRequestsFeed({ userId, dealerId, isVerified }: DealerReque
     try {
       const rows = await listDealerIncomingRequests(dealerId);
       setRequests(rows);
+
+      if (focusRequestId && autoOpenedRef.current !== focusRequestId) {
+        const match = rows.find((r) => r.id === focusRequestId);
+        if (
+          match &&
+          (match.supplier_confirmation_status === 'pending_supplier' ||
+            match.supplier_confirmation_status === 'pending')
+        ) {
+          autoOpenedRef.current = focusRequestId;
+          setSelectedRequest(match);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load incoming requests.');
     } finally {
       setLoading(false);
     }
-  }, [dealerId, isVerified]);
+  }, [dealerId, isVerified, focusRequestId]);
 
   useEffect(() => {
     void loadFeed();
@@ -98,6 +125,31 @@ export function DealerRequestsFeed({ userId, dealerId, isVerified }: DealerReque
           <span>Refresh</span>
         </button>
       </div>
+
+      {lastQuotedInfo && (
+        <div className="rounded-bento bg-mint-surface border border-live-green/40 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-green-ink">
+            <CheckCircle2 className="w-5 h-5 text-live-green shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-title text-title-card-sm">
+                Quote confirmed for {lastQuotedInfo.partLabel}
+              </p>
+              <p className="font-body text-[12px] text-slate-ink">
+                Ready for {lastQuotedInfo.factoryName ?? 'the factory'} to compare &amp; reserve.
+              </p>
+            </div>
+          </div>
+          <DemoSwitchButton
+            targetEmail={resolveDemoFactoryEmail(
+              lastQuotedInfo.factoryName,
+              getRememberedDemoFactoryEmail()
+            )}
+            redirectTo={`/factory/requests/detail?id=${encodeURIComponent(lastQuotedInfo.requestId)}`}
+            label="Switch to Factory & Reserve"
+            tone="primary"
+          />
+        </div>
+      )}
 
       {error && (
         <p className="rounded-xl bg-blush-surface border border-blush-border px-4 py-2.5 text-body-sm text-crimson-urgent">
@@ -133,14 +185,17 @@ export function DealerRequestsFeed({ userId, dealerId, isVerified }: DealerReque
               ? HINGNA_ZONE_MAP[req.factories.zone]?.shortLabel
               : 'Hingna MIDC';
             const category = req.category ?? req.parts?.category ?? null;
+            const isFocused = focusRequestId === req.id;
 
             return (
               <article
                 key={req.id}
-                className={`rounded-bento border p-4 shadow-sm flex gap-3 ${
-                  req.urgency === 'critical'
-                    ? 'bg-blush-surface/40 border-blush-border'
-                    : 'bg-surface-white border-outline-subtle'
+                className={`rounded-bento border p-4 shadow-sm flex gap-3 transition-shadow ${
+                  isFocused
+                    ? 'bg-amber-soft/50 border-coral-vermilion ring-2 ring-coral-vermilion/25'
+                    : req.urgency === 'critical'
+                      ? 'bg-blush-surface/40 border-blush-border'
+                      : 'bg-surface-white border-outline-subtle'
                 }`}
               >
                 <div className="w-16 h-16 rounded-2xl overflow-hidden bg-surface-warm border border-outline-subtle shrink-0">
@@ -207,7 +262,20 @@ export function DealerRequestsFeed({ userId, dealerId, isVerified }: DealerReque
         dealerId={dealerId}
         request={selectedRequest}
         onClose={() => setSelectedRequest(null)}
-        onSubmitted={loadFeed}
+        onSubmitted={async () => {
+          if (selectedRequest) {
+            setLastQuotedInfo({
+              requestId: selectedRequest.id,
+              factoryName: selectedRequest.factories?.name ?? null,
+              partLabel:
+                selectedRequest.parts?.name ||
+                selectedRequest.search_query ||
+                selectedRequest.category ||
+                'part request',
+            });
+          }
+          await loadFeed();
+        }}
       />
     </section>
   );

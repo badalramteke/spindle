@@ -33,8 +33,8 @@ export default function FactoryWorkspacePage() {
                   <h1 className="font-display text-[38px] sm:text-[46px] leading-[1.02] tracking-tight text-cream-display mt-1">
                     {factory ? factory.name : `Welcome, ${profile.full_name}`}
                   </h1>
-                  <p className="font-body text-body-sm text-secondary max-w-lg">
-                    Raise urgent spare-part requests, track breakdown replacements, and browse verified Hingna MIDC suppliers.
+                  <p className="font-body text-body-sm text-secondary max-w-md">
+                    Raise a part, compare confirmed quotes, and receive at your gate with OTP.
                   </p>
                 </div>
 

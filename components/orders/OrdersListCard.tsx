@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/orders';
 import { formatRelativeVerifiedTime } from '@/lib/inventory/freshness';
 import { getCategoryPartImage } from '@/lib/parts/partImages';
+import { getOrderMiniProgressMeta } from '@/lib/workflow/stageTracker';
 
 interface OrdersListCardProps {
   roleView: 'factory' | 'supplier';
@@ -61,6 +62,7 @@ export function OrdersListCard({ roleView }: OrdersListCardProps) {
             order.requests?.description ||
             'Spare Part Order';
           const category = order.requests?.parts?.category ?? order.requests?.category ?? null;
+          const mini = getOrderMiniProgressMeta(order.status);
 
           return (
             <Link
@@ -99,12 +101,19 @@ export function OrdersListCard({ roleView }: OrdersListCardProps) {
                   </p>
                 </div>
 
-                <div className="pt-1.5 border-t border-outline-subtle flex items-center justify-between text-body-sm">
+                <progress
+                  className="spindle-progress h-1.5"
+                  value={mini.percent}
+                  max={100}
+                  aria-label={`Order progress ${mini.stepText}`}
+                />
+
+                <div className="pt-1 flex items-center justify-between text-body-sm">
                   <span className="font-title text-title-card-sm text-on-surface tabular-nums">
                     ₹{Number(order.total_amount).toLocaleString('en-IN')}
                   </span>
                   <span className="inline-flex items-center gap-1 font-label text-label-micro text-on-surface">
-                    <span>Gate Pass &amp; OTP</span>
+                    <span>{mini.actionLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                   </span>
                 </div>

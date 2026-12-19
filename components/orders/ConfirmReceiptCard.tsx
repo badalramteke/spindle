@@ -44,7 +44,7 @@ export function ConfirmReceiptCard({ orderId, onConfirmed }: ConfirmReceiptCardP
             Confirm Part Receipt at Factory Gate
           </h2>
           <p className="font-body text-body-sm text-slate-ink">
-            Inspect the delivered part and enter the 4-digit handover OTP to finalize the order, deduct reserved supplier stock, and unlock supplier rating.
+            Enter the 4-digit Gate-Pass OTP above to confirm arrival, deduct stock, and unlock rating.
           </p>
         </div>
       </div>

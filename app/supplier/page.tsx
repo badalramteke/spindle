@@ -2,6 +2,7 @@
 
 import { Package, Store } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -86,11 +87,19 @@ export default function SupplierWorkspacePage() {
                   />
                   <OrdersListCard roleView="supplier" />
                   <div data-tour="supplier-feed">
-                    <DealerRequestsFeed
-                      userId={profile.id}
-                      dealerId={dealer.id}
-                      isVerified={dealer.verification_status === 'verified'}
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="rounded-bento bg-surface-white border border-outline-subtle p-6 text-center text-body-sm text-slate-ink">
+                          Loading incoming factory requests...
+                        </div>
+                      }
+                    >
+                      <DealerRequestsFeed
+                        userId={profile.id}
+                        dealerId={dealer.id}
+                        isVerified={dealer.verification_status === 'verified'}
+                      />
+                    </Suspense>
                   </div>
                   <ProfileSummaryCard
                     title={dealer.business_name}

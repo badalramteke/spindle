@@ -147,10 +147,21 @@ export function AuthForm({ mode }: AuthFormProps) {
         </h1>
         <p className="font-body text-body-sm text-slate-ink">
           {mode === 'login'
-            ? 'Sign in with your Supabase account to continue.'
-            : 'Join Hingna MIDC factories, dealers, and repair workshops.'}
+            ? 'Sign in below, or use 1-click Demo Launch.'
+            : 'Choose your role below, or skip signup with 1-click Demo Launch above.'}
         </p>
       </div>
+
+      {mode === 'login' ? null : (
+        <div className="grid grid-cols-2 gap-2 text-[11px] font-label text-slate-ink -mt-1">
+          <span className="rounded-lg bg-surface-warm border border-outline-subtle px-2.5 py-1.5 text-center">
+            1. Account
+          </span>
+          <span className="rounded-lg bg-surface-warm border border-outline-subtle px-2.5 py-1.5 text-center opacity-70">
+            2. Pin Gate → Go Live
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-surface border border-outline-subtle">
         <button

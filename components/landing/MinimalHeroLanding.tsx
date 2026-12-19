@@ -180,10 +180,10 @@ export function MinimalHeroLanding() {
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </Link>
                     <Link
-                      href="/login"
+                      href="/login#demo"
                       className="btn-press h-12 px-7 rounded-full spindle-glass-dark text-cream-display hover:bg-white/20 font-label text-label-action-secondary inline-flex items-center justify-center"
                     >
-                      Sign In
+                      Try 1-Click Demo
                     </Link>
                   </>
                 )}

@@ -12,7 +12,7 @@ import { URGENCY_META } from './requestMeta';
 interface CreateRequestFormProps {
   userId: string;
   factoryId: string;
-  onCreated: () => void;
+  onCreated: (requestId: string) => void;
 }
 
 export function CreateRequestForm({ userId, factoryId, onCreated }: CreateRequestFormProps) {
@@ -79,7 +79,7 @@ export function CreateRequestForm({ userId, factoryId, onCreated }: CreateReques
         }
       }
 
-      await createFactoryRequest(factoryId, {
+      const created = await createFactoryRequest(factoryId, {
         part_id: selectedPart?.id ?? null,
         search_query: searchQuery.trim() || selectedPart?.part_number || undefined,
         category,
@@ -91,7 +91,7 @@ export function CreateRequestForm({ userId, factoryId, onCreated }: CreateReques
         image_url: uploadedPath,
       });
 
-      onCreated();
+      onCreated(created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit spare-part request.');
     } finally {

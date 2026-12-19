@@ -2,12 +2,14 @@
 
 import { ArrowLeft, CheckCircle2, KeyRound, Printer } from 'lucide-react';
 import Link from 'next/link';
+import { DemoSwitchButton } from '@/components/auth/DemoRoleSwitcher';
 import { BookDeliveryCard } from '@/components/delivery/BookDeliveryCard';
 import { DeliveryTrackerPanel } from '@/components/delivery/DeliveryTrackerPanel';
 import { DeliveryRouteMap } from '@/components/maps/DeliveryRouteMap';
 import { ConfirmReceiptCard } from '@/components/orders/ConfirmReceiptCard';
 import { DisputeOrderButton } from '@/components/orders/DisputeOrderButton';
 import { OrderRatingCard } from '@/components/orders/OrderRatingCard';
+import { LiveStageTracker } from '@/components/ui/LiveStageTracker';
 import type { DeliveryRecord } from '@/lib/api/deliveries';
 import {
   ORDER_STATUS_META,
@@ -15,8 +17,13 @@ import {
   type OrderRatingRecord,
   type OrderRecord,
 } from '@/lib/api/orders';
+import {
+  findDemoSupplierByName,
+  resolveDemoFactoryEmail,
+} from '@/lib/auth/demoAccounts';
 import { HINGNA_ZONE_MAP, type UserRole } from '@/lib/constants';
 import { getCategoryPartImage } from '@/lib/parts/partImages';
+import { computeLifecycleStage } from '@/lib/workflow/stageTracker';
 
 interface GatePassSlipViewProps {
   order: OrderRecord;
@@ -71,6 +78,40 @@ export function GatePassSlipView({
     (isFactory || isAdmin) &&
     (order.status === 'in_delivery' || order.status === 'delivered');
 
+  const demoSupplier = findDemoSupplierByName(order.dealers?.business_name);
+  const demoFactoryEmail = resolveDemoFactoryEmail(order.factories?.name);
+  const orderPageHref = `/orders/detail?id=${encodeURIComponent(order.id)}`;
+  const stageSnapshot = computeLifecycleStage({
+    orderStatus: order.status,
+    deliveryStatus: delivery?.status ?? null,
+    hasRating: Boolean(rating),
+  });
+
+  const stageActionSlot =
+    order.status === 'in_delivery' && delivery && delivery.status !== 'delivered' && isFactory ? (
+      <DemoSwitchButton
+        targetAccountId={demoSupplier.id}
+        redirectTo={orderPageHref}
+        rememberCurrentAsFactory
+        label={`Switch to ${demoSupplier.shortLabel} & Dispatch`}
+        tone="coral"
+      />
+    ) : order.status === 'delivered' && isSupplier ? (
+      <DemoSwitchButton
+        targetEmail={demoFactoryEmail}
+        redirectTo={orderPageHref}
+        label="Switch to Factory & Enter OTP"
+        tone="coral"
+      />
+    ) : order.status === 'disputed' && (isFactory || isSupplier) ? (
+      <DemoSwitchButton
+        targetAccountId="admin"
+        redirectTo="/admin"
+        label="Switch to Admin & Resolve"
+        tone="primary"
+      />
+    ) : null;
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -90,6 +131,9 @@ export function GatePassSlipView({
           <span>Print Gate Pass</span>
         </button>
       </div>
+
+      {/* Live 6-Stage Flow Tracker + Contextual Demo Switch */}
+      <LiveStageTracker snapshot={stageSnapshot} actionSlot={stageActionSlot} />
 
       {/* Printable Order & Gate-Pass Slip */}
       <article className="rounded-hero bg-surface-white border border-outline-subtle shadow-sm overflow-hidden">
@@ -135,7 +179,9 @@ export function GatePassSlipView({
                   Factory Gate Handover OTP
                 </p>
                 <p className="font-body text-body-sm text-slate-ink">
-                  Share this 4-digit code only when inspecting and confirming part receipt.
+                  {order.status === 'delivered' && isFactory
+                    ? 'Enter these 4 digits in the Confirm Receipt box below.'
+                    : 'Share only when the part arrives at your factory gate.'}
                 </p>
               </div>
             </div>
