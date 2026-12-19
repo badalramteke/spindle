@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGINAL_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ORIGINAL_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const ORIGINAL_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 function restoreEnv() {
   if (ORIGINAL_URL === undefined) {
@@ -14,6 +15,12 @@ function restoreEnv() {
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   } else {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ORIGINAL_ANON_KEY;
+  }
+
+  if (ORIGINAL_PUBLISHABLE_KEY === undefined) {
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  } else {
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ORIGINAL_PUBLISHABLE_KEY;
   }
 }
 
@@ -134,5 +141,16 @@ describe('lib/supabaseClient health & configuration guards', () => {
     expect(health.message).toContain('public.parts');
     expect(health.verifiedDealerCount).toBeNull();
     expect(health.catalogPartCount).toBeNull();
+  });
+
+  it('supports NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY when ANON_KEY is unset', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://spindle-demo.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test_key';
+    vi.resetModules();
+
+    const { isSupabaseConfigured, getSupabaseClient } = await import('@/lib/supabaseClient');
+    expect(isSupabaseConfigured()).toBe(true);
+    expect(getSupabaseClient()).not.toBeNull();
   });
 });

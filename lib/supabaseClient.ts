@@ -13,10 +13,13 @@ export interface SupabaseHealthResult {
 let cachedClient: SupabaseClient | null = null;
 let cachedConfigSignature = '';
 
-function readSupabaseEnv(): { url: string; anonKey: string } {
+function readSupabaseEnv(): { url: string; publicKey: string } {
+  const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
+  const publishableKey = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+
   return {
     url: (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim(),
-    anonKey: (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim(),
+    publicKey: anonKey || publishableKey,
   };
 }
 
@@ -33,8 +36,8 @@ function isValidHttpUrl(rawUrl: string): boolean {
 }
 
 export function isSupabaseConfigured(): boolean {
-  const { url, anonKey } = readSupabaseEnv();
-  return Boolean(anonKey) && isValidHttpUrl(url);
+  const { url, publicKey } = readSupabaseEnv();
+  return Boolean(publicKey) && isValidHttpUrl(url);
 }
 
 export function getSupabaseClient(): SupabaseClient | null {
@@ -42,14 +45,14 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
 
-  const { url, anonKey } = readSupabaseEnv();
-  const signature = `${url}::${anonKey}`;
+  const { url, publicKey } = readSupabaseEnv();
+  const signature = `${url}::${publicKey}`;
 
   if (cachedClient && cachedConfigSignature === signature) {
     return cachedClient;
   }
 
-  cachedClient = createClient(url, anonKey, {
+  cachedClient = createClient(url, publicKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -68,7 +71,7 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthResult> {
       status: 'unconfigured',
       configured: false,
       message:
-        'Supabase credentials are not configured yet. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local to run live queries.',
+        'Supabase credentials are not configured yet. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) in .env.local to run live queries.',
       latencyMs: null,
       verifiedDealerCount: null,
       catalogPartCount: null,

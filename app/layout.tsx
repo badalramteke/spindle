@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { AuthSessionProvider } from '@/lib/auth/useAuthSession';
 import './globals.css';
 
 const instrumentSerif = Instrument_Serif({
@@ -20,7 +21,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: 'Spindle — Hingna MIDC Spare-Parts Rescue & Cluster Network',
   description:
-    'Phase 0 industrial foundation for Hingna MIDC (Nagpur) factories, spare-part dealers, repair workshops, and Porter hyperlocal dispatch.',
+    'Find, verify, reserve, and dispatch critical industrial spare parts in Hingna MIDC (Nagpur) from verified dealers, repair workshops, and factories.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
     >
       <body className="bg-surface text-on-surface font-body antialiased selection:bg-coral-vermilion selection:text-primary">
-        {children}
+        <AuthSessionProvider>{children}</AuthSessionProvider>
       </body>
     </html>
   );

@@ -241,7 +241,12 @@ VALUES
   ('11111111-1111-4111-8111-111111111105', 'sales@mahalaxmibearings.in', 'Suresh Agrawal', '+91-98230-30001', 'dealer', true),
   ('11111111-1111-4111-8111-111111111106', 'service@shreeganeshmotors.in', 'Ganesh Thakre', '+91-98230-30002', 'workshop', true),
   ('11111111-1111-4111-8111-111111111107', 'desk@centralindiahydraulics.in', 'Nitin Patwardhan', '+91-98230-30003', 'dealer', false)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  email = EXCLUDED.email,
+  full_name = EXCLUDED.full_name,
+  phone = EXCLUDED.phone,
+  role = EXCLUDED.role,
+  is_verified = EXCLUDED.is_verified;
 
 -- 4. Seed 3 Verified Hingna MIDC Factories
 INSERT INTO public.factories (

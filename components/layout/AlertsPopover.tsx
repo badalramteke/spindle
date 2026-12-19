@@ -1,27 +1,59 @@
 'use client';
 
 import { Bell, CheckCircle2, X } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { PHASE_0_ALERTS } from '@/data/phase0PreviewData';
+import {
+  listUserAlerts,
+  markAlertRead,
+  subscribeToUserAlerts,
+  type AlertRecord,
+} from '@/lib/api/alerts';
+import { useAuthSession } from '@/lib/auth/useAuthSession';
+import { formatRelativeVerifiedTime } from '@/lib/inventory/freshness';
 
 export function AlertsPopover() {
+  const { session, profile } = useAuthSession();
+  const userId = session?.user?.id ?? null;
+
   const alertsRef = useRef<HTMLDivElement | null>(null);
   const [alertsOpen, setAlertsOpen] = useState<boolean>(false);
-  const [unreadCount, setUnreadCount] = useState<number>(PHASE_0_ALERTS.length);
+  const [alerts, setAlerts] = useState<AlertRecord[]>([]);
 
   useEffect(() => {
-    if (!alertsOpen) {
+    if (!userId) {
+      setAlerts([]);
       return;
     }
+
+    let active = true;
+    void listUserAlerts(userId)
+      .then((rows) => {
+        if (active) setAlerts(rows);
+      })
+      .catch(() => {
+        if (active) setAlerts([]);
+      });
+
+    const unsubscribe = subscribeToUserAlerts(userId, (newAlert) => {
+      setAlerts((prev) => [newAlert, ...prev.filter((a) => a.id !== newAlert.id)].slice(0, 30));
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!alertsOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (alertsRef.current && !alertsRef.current.contains(event.target as Node)) {
         setAlertsOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setAlertsOpen(false);
-      }
+      if (event.key === 'Escape') setAlertsOpen(false);
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -30,6 +62,36 @@ export function AlertsPopover() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [alertsOpen]);
+
+  const unreadAlerts = alerts.filter((a) => !a.is_read);
+  const unreadCount = unreadAlerts.length;
+
+  const handleMarkOneRead = async (alertId: string) => {
+    if (!userId) return;
+    setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, is_read: true } : a)));
+    try {
+      await markAlertRead(userId, alertId);
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!userId) return;
+    const ids = unreadAlerts.map((a) => a.id);
+    setAlerts((prev) => prev.map((a) => ({ ...a, is_read: true })));
+    await Promise.allSettled(ids.map((id) => markAlertRead(userId, id)));
+  };
+
+  const resolveAlertHref = (alert: AlertRecord): string | null => {
+    if (alert.type === 'urgent_request') {
+      return '/supplier';
+    }
+    if (alert.request_id && (profile?.role === 'factory_maintenance' || profile?.role === 'factory_procurement')) {
+      return `/factory/requests/detail?id=${encodeURIComponent(alert.request_id)}`;
+    }
+    return null;
+  };
 
   return (
     <div ref={alertsRef} className="relative">
@@ -52,16 +114,14 @@ export function AlertsPopover() {
       {alertsOpen && (
         <div
           role="dialog"
-          aria-label="Phase 0 alerts preview"
-          className="fixed sm:absolute right-4 sm:right-0 top-16 sm:top-12 w-[min(90dvw,20rem)] rounded-bento bg-surface-white border border-outline-subtle shadow-xl p-4 z-50 flex flex-col gap-3 whitespace-normal"
+          aria-label="Cluster alerts"
+          className="popover-panel fixed sm:absolute right-4 sm:right-0 top-16 sm:top-12 w-[min(90dvw,22rem)] rounded-bento bg-surface-white border border-outline-subtle shadow-xl p-4 z-50 flex flex-col gap-3 whitespace-normal"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="font-title text-title-card-sm text-on-surface">
-                Cluster Alerts Preview
-              </p>
+              <p className="font-title text-title-card-sm text-on-surface">Live Alerts</p>
               <p className="font-body text-body-sm text-slate-ink">
-                Supabase Realtime channel (Phase 4)
+                {userId ? 'Realtime cluster notifications' : 'Sign in to receive live alerts'}
               </p>
             </div>
             <button
@@ -74,33 +134,73 @@ export function AlertsPopover() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-2">
-            {PHASE_0_ALERTS.map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-lg bg-surface-warm border border-outline-subtle p-3 flex flex-col gap-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-title text-title-card-sm text-on-surface">
-                    {alert.title}
-                  </span>
-                  <span className="font-label text-label-micro text-green-ink bg-mint-surface px-2 py-0.5 rounded-full">
-                    {alert.time}
-                  </span>
-                </div>
-                <p className="font-body text-body-sm text-slate-ink">{alert.detail}</p>
-              </div>
-            ))}
-          </div>
+          {alerts.length === 0 ? (
+            <p className="rounded-lg bg-surface-warm border border-outline-subtle p-3 text-body-sm text-slate-ink">
+              {userId ? 'All caught up—no alerts yet.' : 'No alerts available while signed out.'}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-0.5">
+              {alerts.map((alert) => {
+                const href = resolveAlertHref(alert);
+                const inner = (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-title text-title-card-sm text-on-surface">
+                        {alert.title}
+                      </span>
+                      <span className="font-label text-[11px] text-muted-ink shrink-0 tabular-nums">
+                        {formatRelativeVerifiedTime(alert.created_at)}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-sm text-slate-ink">{alert.message}</p>
+                  </>
+                );
+
+                return (
+                  <div
+                    key={alert.id}
+                    className={`rounded-lg border p-3 flex flex-col gap-1 ${
+                      alert.is_read
+                        ? 'bg-surface-warm border-outline-subtle opacity-80'
+                        : 'bg-mint-surface/50 border-live-green/30'
+                    }`}
+                  >
+                    {href ? (
+                      <Link
+                        href={href}
+                        onClick={() => {
+                          setAlertsOpen(false);
+                          if (!alert.is_read) void handleMarkOneRead(alert.id);
+                        }}
+                        className="flex flex-col gap-1"
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!alert.is_read) void handleMarkOneRead(alert.id);
+                        }}
+                        className="text-left flex flex-col gap-1"
+                      >
+                        {inner}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {unreadCount > 0 && (
             <button
               type="button"
-              onClick={() => setUnreadCount(0)}
+              onClick={() => void handleMarkAllRead()}
               className="h-9 px-3 rounded-full bg-secondary text-on-secondary hover:bg-secondary-hover font-label text-label-micro inline-flex items-center justify-center gap-1.5"
             >
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Mark preview alerts read</span>
+              <span>Mark all read ({unreadCount})</span>
             </button>
           )}
         </div>
